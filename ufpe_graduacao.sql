@@ -82,3 +82,97 @@ CALL public.p_definir_storage('tipo_oferta');
 CALL public.p_definir_storage('modalidade');
 CALL public.p_definir_storage('area_cnpq');
 CALL public.p_definir_storage('turnos');
+
+-------------------------
+-- tratamento de dados --
+-------------------------
+
+-- normalizar texto --
+CREATE OR REPLACE FUNCTION public.f_tratar_texto (coluna character varying)
+    RETURNS character varying LANGUAGE 'plpgsql' AS
+$$
+DECLARE
+    v_texto character varying;
+    v_palavras character varying[];
+BEGIN
+    v_texto := regexp_replace(UPPER(unaccent(coluna)), '[^A-Z0-9-]', ' ', 'g');
+    v_palavras := regexp_split_to_array(v_texto, '\s+');
+    v_texto := TRIM(array_to_string(v_palavras[1:CARDINALITY(v_palavras)], ' '));
+
+    RETURN NULLIF(v_texto, '');
+END;
+$$;
+
+-- transformar dados de texto em inteiro --
+CREATE OR REPLACE FUNCTION public.f_texto_para_inteiro (coluna character varying)
+    RETURNS integer LANGUAGE 'plpgsql' AS
+$$
+BEGIN
+    RETURN NULLIF(
+        TRIM(coluna), ''
+    )::integer;
+END;
+$$;
+
+-- separar 2 textos a partir de um separador --
+CREATE OR REPLACE FUNCTION public.f_separar_texto (
+    coluna character varying,
+    delimitador character varying,
+    posicao integer
+)
+    RETURNS character varying LANGUAGE 'plpgsql' AS
+$$
+BEGIN
+    RETURN TRIM(SPLIT_PART(coluna, delimitador, posicao));
+END;
+$$;
+
+-- transformar sigla do centro em nome por extenso --
+CREATE OR REPLACE FUNCTION public.f_tratar_centro (coluna character varying)
+    RETURNS character varying LANGUAGE 'plpgsql' AS
+$$
+DECLARE
+    v_centro character varying;
+BEGIN
+    v_centro := public.f_separar_texto(public.f_tratar_texto(coluna), '-', 2);
+
+    RETURN CASE
+        WHEN v_centro LIKE '%CAC%'  THEN 'CENTRO DE ARTES E COMUNICACAO'
+        WHEN v_centro LIKE '%CAV%'  THEN 'CENTRO ACADEMICO DE VITORIA'
+        WHEN v_centro LIKE '%CAS%'  THEN 'CENTRO ACADEMICO DO SERTAO'
+        WHEN v_centro LIKE '%CAA%'  THEN 'CENTRO ACADEMICO DO AGRESTE'
+        WHEN v_centro LIKE '%CA%'   THEN 'CENTRO ACADEMICO DO AGRESTE'
+        WHEN v_centro LIKE '%CB'    THEN 'CENTRO DE BIOCIENCIAS'
+        WHEN v_centro LIKE '%CCSA%' THEN 'CENTRO DE CIENCIAS SOCIAIS APLICADAS'
+        WHEN v_centro LIKE '%CCS%'  THEN 'CENTRO DE CIENCIAS DA SAUDE'
+        WHEN v_centro LIKE '%CCJ%'  THEN 'CENTRO DE CIENCIAS JURIDICAS'
+        WHEN v_centro LIKE '%CCM%'  THEN 'CENTRO DE CIENCIAS MEDICAS'
+        WHEN v_centro LIKE '%CCEN%' THEN 'CENTRO DE CIENCIAS EXATAS E DA NATUREZA'
+        WHEN v_centro LIKE '%CE%'   THEN 'CENTRO DE EDUCACAO'
+        WHEN v_centro LIKE '%CFCH%' THEN 'CENTRO DE FILOSOFIA E CIENCIAS HUMANAS'
+        WHEN v_centro LIKE '%CTG%'  THEN 'CENTRO DE TECNOLOGIA E GEOCIENCIAS'
+        WHEN v_centro LIKE '%CIN%'  THEN 'CENTRO DE INFORMATICA'
+        ELSE NULL
+    END AS v_centro;
+END;
+$$;
+
+-- tratar coluna de turnos --
+CREATE OR REPLACE FUNCTION public.f_tratar_turnos (coluna character varying)
+    RETURNS character varying[] LANGUAGE 'plpgsql' AS
+$$
+DECLARE
+    v_turnos character varying;
+BEGIN
+    v_turnos := public.f_tratar_texto(coluna);
+
+    IF v_turnos = 'TURNO INDEFINIDO' THEN
+        RETURN NULL;
+    END IF;
+
+    RETURN regexp_split_to_array(
+        v_turnos,
+        '\s+OU\s+'
+    );
+END;
+$$;
