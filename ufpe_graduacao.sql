@@ -176,3 +176,69 @@ BEGIN
     );
 END;
 $$;
+
+-------------------------------------
+-- inserir dados na tabela destino --
+-------------------------------------
+
+INSERT INTO public.ufpe_graduacao (
+ -- id -> gerado automaticamente
+    cd_curso,
+    cd_inep,
+    curso,
+    nivel,
+    cd_coordenacao,
+    coordenacao,
+    centro,
+    tipo_oferta,
+    modalidade,
+    cd_area_cnpq,
+    area_cnpq,
+    turnos,
+    carga_horaria_min_obrigatorias,
+    carga_horaria_min_eletivas
+)
+SELECT
+    public.f_texto_para_inteiro(cd_curso),
+    public.f_texto_para_inteiro(cd_inep),
+    public.f_tratar_texto(curso),
+    public.f_tratar_texto(nivel),
+    public.f_texto_para_inteiro(cd_unidade_responsavel),
+    public.f_separar_texto(unidade_responsavel, '-', 1),
+    public.f_tratar_centro(unidade_responsavel),
+    public.f_tratar_texto(tipo_oferta),
+    public.f_tratar_texto(modalidade),
+    public.f_texto_para_inteiro(cd_area_cnpq),
+    public.f_tratar_texto(area_cnpq),
+    public.f_tratar_turnos(turnos),
+    public.f_texto_para_inteiro(carga_horaria_min_obrigatorias),
+    public.f_texto_para_inteiro(carga_horaria_min_eletivas)
+FROM
+    public.ufpe_graduacao_pre_processamento
+WHERE
+    etiqueta = (
+        SELECT MAX(etiqueta) FROM public.ufpe_graduacao_pre_processamento
+    );
+
+---------------------------------------------------------------
+-- apagando procedimentos e funções utilizadas no tratamento --
+---------------------------------------------------------------
+
+-- procedimentos --
+DROP PROCEDURE IF EXISTS
+    public.p_definir_storage(coluna character varying);
+
+-- funções --
+DROP FUNCTION IF EXISTS
+    public.f_tratar_texto(coluna character varying),
+    public.f_texto_para_inteiro(coluna character varying),
+    public.f_separar_texto(
+        coluna character varying,
+        delimitador character varying,
+        posicao integer
+    ),
+    public.f_tratar_centro(coluna character varying),
+    public.f_tratar_turnos(coluna character varying);
+
+END;
+$main$;
