@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.ufpe_graduacao (
     modalidade character varying(15) NOT NULL,
     cd_area_cnpq integer CHECK(cd_area_cnpq >= 0),
     area_cnpq character varying(100),
-    turnos character varying[] NOT NULL,
+    turnos character varying[],
     carga_horaria_min_obrigatorias integer NOT NULL CHECK(carga_horaria_min_obrigatorias >= 0),
     carga_horaria_min_eletivas integer NOT NULL CHECK(carga_horaria_min_eletivas >= 0),
     CONSTRAINT pk_ufpe_graduacao PRIMARY KEY(id),
@@ -114,19 +114,6 @@ BEGIN
 END;
 $$;
 
--- separar 2 textos a partir de um separador --
-CREATE OR REPLACE FUNCTION public.f_separar_texto (
-    coluna character varying,
-    delimitador character varying,
-    posicao integer
-)
-    RETURNS character varying LANGUAGE 'plpgsql' AS
-$$
-BEGIN
-    RETURN TRIM(SPLIT_PART(coluna, delimitador, posicao));
-END;
-$$;
-
 -- transformar sigla do centro em nome por extenso --
 CREATE OR REPLACE FUNCTION public.f_tratar_centro (coluna character varying)
     RETURNS character varying LANGUAGE 'plpgsql' AS
@@ -134,7 +121,7 @@ $$
 DECLARE
     v_centro character varying;
 BEGIN
-    v_centro := public.f_separar_texto(public.f_tratar_texto(coluna), '-', 2);
+    v_centro := TRIM(REVERSE(split_part(REVERSE(public.f_tratar_texto(coluna)), '-', 1)));
 
     RETURN CASE
         WHEN v_centro LIKE '%CAC%'  THEN 'CENTRO DE ARTES E COMUNICACAO'
@@ -142,7 +129,7 @@ BEGIN
         WHEN v_centro LIKE '%CAS%'  THEN 'CENTRO ACADEMICO DO SERTAO'
         WHEN v_centro LIKE '%CAA%'  THEN 'CENTRO ACADEMICO DO AGRESTE'
         WHEN v_centro LIKE '%CA%'   THEN 'CENTRO ACADEMICO DO AGRESTE'
-        WHEN v_centro LIKE '%CB%'    THEN 'CENTRO DE BIOCIENCIAS'
+        WHEN v_centro LIKE '%CB%'   THEN 'CENTRO DE BIOCIENCIAS'
         WHEN v_centro LIKE '%CCSA%' THEN 'CENTRO DE CIENCIAS SOCIAIS APLICADAS'
         WHEN v_centro LIKE '%CCS%'  THEN 'CENTRO DE CIENCIAS DA SAUDE'
         WHEN v_centro LIKE '%CCJ%'  THEN 'CENTRO DE CIENCIAS JURIDICAS'
@@ -153,7 +140,7 @@ BEGIN
         WHEN v_centro LIKE '%CTG%'  THEN 'CENTRO DE TECNOLOGIA E GEOCIENCIAS'
         WHEN v_centro LIKE '%CIN%'  THEN 'CENTRO DE INFORMATICA'
         ELSE NULL
-    END AS v_centro;
+    END;
 END;
 $$;
 
@@ -204,7 +191,7 @@ SELECT
     public.f_tratar_texto(curso),
     public.f_tratar_texto(nivel),
     public.f_texto_para_inteiro(cd_unidade_responsavel),
-    public.f_separar_texto(unidade_responsavel, '-', 1),
+    split_part(unidade_responsavel, '-', 1),
     public.f_tratar_centro(unidade_responsavel),
     public.f_tratar_texto(tipo_oferta),
     public.f_tratar_texto(modalidade),
@@ -232,11 +219,6 @@ DROP PROCEDURE IF EXISTS
 DROP FUNCTION IF EXISTS
     public.f_tratar_texto(coluna character varying),
     public.f_texto_para_inteiro(coluna character varying),
-    public.f_separar_texto(
-        coluna character varying,
-        delimitador character varying,
-        posicao integer
-    ),
     public.f_tratar_centro(coluna character varying),
     public.f_tratar_turnos(coluna character varying);
 
