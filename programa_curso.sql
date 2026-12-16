@@ -32,17 +32,61 @@ BEGIN
 END;
 $$;
 
+-- remover palavras estruturais --
+CREATE OR REPLACE FUNCTION public.f_tratar_programa_curso (coluna character varying)
+    RETURNS character varying LANGUAGE 'plpgsql' AS
+$$
+DECLARE
+    v_programa_curso character varying;
+BEGIN
+    v_programa_curso := public.f_tratar_texto(coluna);
+
+    -- retira siglas de centro
+    v_programa_curso := regexp_replace(
+        v_programa_curso,
+        '^(CAA|CAC|CAV|CB|CCEN|CCJ|CCSA|CCS|CE|CFCH|CIN|CTG|REC)\s*-?\s*',
+        ' ',
+        'g'
+    );
+
+    -- retira '-'
+    v_programa_curso := regexp_replace(
+        v_programa_curso, 
+        '[-]+',
+        ' ', 
+        'g'
+    );
+
+    -- retira palavras estruturais
+    v_programa_curso := regexp_replace(
+        v_programa_curso, 
+        '\m(CURSO DE|GRADUACAO EM|POS-GRADUACAO|LATO SENSU|A DISTANCIA|PRESENCIAL|EAD|EM|DE|E|-)\M',
+        ' ', 
+        'g'
+    );
+
+    v_programa_curso := TRIM(regexp_replace(
+        v_programa_curso,
+        '\s+',
+        ' ',
+        'g'
+    ));
+
+    RETURN NULLIF(v_programa_curso, '');
+END;
+$$;
+
 -----------------------
 -- tabela temporaria --
 -----------------------
 
 CREATE TABLE IF NOT EXISTS public.t_programa_curso AS
     SELECT DISTINCT
-        public.f_tratar_texto(programa_curso) AS programa_curso
+        public.f_tratar_programa_curso(programa_curso) AS programa_curso
     FROM
         public.ufpe_producao_academica_pre_processamento
     WHERE
-        programa_curso IS NOT NULL AND public.f_tratar_texto(nivel_academico) = 'GRADUACAO' -- testes aplicados em graduação por enquanto
+        programa_curso IS NULL AND public.f_tratar_texto(nivel_academico) = 'GRADUACAO'
     ORDER BY
         programa_curso ASC;
 
