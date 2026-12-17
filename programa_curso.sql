@@ -32,7 +32,7 @@ BEGIN
 END;
 $$;
 
--- remover palavras estruturais --
+-- remover palavras desnecessarias para a similaridade --
 CREATE OR REPLACE FUNCTION public.f_tratar_programa_curso (coluna character varying)
     RETURNS character varying LANGUAGE 'plpgsql' AS
 $$
@@ -41,7 +41,7 @@ DECLARE
 BEGIN
     v_programa_curso := public.f_tratar_texto(coluna);
 
-    -- retira siglas de centro
+    -- remover centro
     v_programa_curso := regexp_replace(
         v_programa_curso,
         '^(CAA|CAC|CAV|CB|CCEN|CCJ|CCSA|CCS|CE|CFCH|CIN|CTG|REC)\s*-?\s*',
@@ -49,22 +49,23 @@ BEGIN
         'g'
     );
 
-    -- retira '-'
+    -- remover '-' soltos
     v_programa_curso := regexp_replace(
-        v_programa_curso, 
+        v_programa_curso,
         '[-]+',
-        ' ', 
+        ' ',
         'g'
     );
 
-    -- retira palavras estruturais
+    -- remover palavras estruturais
     v_programa_curso := regexp_replace(
-        v_programa_curso, 
+        v_programa_curso,
         '\m(CURSO DE|GRADUACAO EM|POS-GRADUACAO|LATO SENSU|A DISTANCIA|PRESENCIAL|EAD|EM|DE|E|-)\M',
-        ' ', 
+        ' ',
         'g'
     );
 
+    -- remove espaços extras
     v_programa_curso := TRIM(regexp_replace(
         v_programa_curso,
         '\s+',
@@ -112,7 +113,7 @@ BEGIN
         FROM
             public.ufpe_graduacao
         ORDER BY
-            similaridade DESC
+        similaridade DESC
         LIMIT 1;
 
         RAISE NOTICE 'programa_curso: % | graduação: %',
