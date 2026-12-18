@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS public.t_programa_curso AS
     FROM
         public.ufpe_producao_academica_pre_processamento
     WHERE
-        programa_curso IS NULL AND public.f_tratar_texto(nivel_academico) = 'GRADUACAO'
+        programa_curso IS NOT NULL AND public.f_tratar_texto(nivel_academico) = 'GRADUACAO'
     ORDER BY
         programa_curso ASC;
 
